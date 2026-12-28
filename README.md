@@ -52,4 +52,6 @@ Open `http://127.0.0.1:8797`, sign in, select an agent and grant microphone perm
 - No preview? Optional local English captions need a separate Python with Whisper, Torch and NumPy, plus the local `~/.cache/whisper/tiny.pt` weights. Final transcription is separate. Streaming also needs `ffmpeg` on PATH.
 - Do not pull into a running installation. Review and test a separate checkout, record the previous commit, back up private state while stopped, then switch deliberately. See [updating and rollback](COLLABORATION.md#updating-an-installation).
 
-See [third-party notices](THIRD_PARTY_NOTICES.md) for attribution.
+## License
+
+[MIT](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for attribution.
