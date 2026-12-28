@@ -1,0 +1,80 @@
+/* One indeterminate turn rail. The existing polite status provides its text. */
+#voiceRail,.job .track{display:block;background:#dce1dc;border-radius:8px;height:4px;overflow:hidden}
+#voiceRail{width:min(65%,210px);margin:10px auto 0;color:var(--accent)}
+#voiceRail[hidden],.job .track[hidden],#jobs[hidden]{display:none}
+#voiceRail[data-stage=thinking],#voiceRail[data-stage=preparing]{color:#725898}
+#voiceRail[data-stage=understanding]{color:#2b6396}
+#voiceRail[data-stage=research],#voiceRail[data-stage=working]{color:#96511a}
+#voiceRail i,.job .track i{display:block;border-radius:inherit;background:currentColor;height:100%}
+#voiceRail i,.job .indeterminate i{width:40%;transform:translateX(75%)}
+@media(prefers-reduced-motion:no-preference){
+  #voiceRail i,.job .indeterminate i{animation:voice-glide 1.7s ease-in-out alternate infinite}
+  #voiceRail[data-stage=listening] i{animation-duration:2.6s}
+  #voiceRail[data-stage=speaking] i{animation-duration:1s}
+}
+@keyframes voice-glide{from{transform:translateX(0)}to{transform:translateX(150%)}}
+
+#jobs{width:100%;max-width:390px;margin:6px auto;flex:none;min-width:0}
+#jobs h2{margin:0 5px;font-size:12px;color:#536159;letter-spacing:.06em;text-transform:uppercase}
+.jobHeader{display:flex;align-items:center;justify-content:space-between;min-height:24px}
+#jobMore{min-height:44px;padding:0 6px;font-size:13px;font-weight:600;cursor:pointer;color:var(--accent);background:none;border:none}
+#jobMore:hover{text-decoration:underline}
+#jobs:not(:has(.job:nth-child(2))) #jobMore{display:var(--single-toggle,none)}
+#jobs:has(#jobMore[aria-expanded=false]) #jobList:not(:empty){display:var(--task-list,block)}
+#jobNote{font-size:14px;color:var(--warn);padding:4px 5px}
+#jobNote:empty{display:none}
+#jobList{max-height:max(260px,42dvh);padding:5px;overflow:auto;scroll-padding:5px;scrollbar-width:thin}
+#jobList:empty{display:none}
+#jobs:has(#jobMore[aria-expanded=false]) .job:nth-child(n+2){display:none}
+@media(min-height:761px){
+  .app:not([data-caption-call]):not(:has(#transcript:not([hidden]):not(:empty))) #jobs .job:nth-child(2){display:block}
+  .app:not([data-caption-call]):not(:has(#transcript:not([hidden]):not(:empty))) #jobs:not(:has(.job:nth-child(3))) #jobMore{display:none}
+}
+.job{border:1px solid var(--line);border-radius:16px;background:#fffefb;overflow-wrap:anywhere}
+.job+.job{margin-top:6px}
+.job summary{cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) 12px;
+  gap:5px 8px;padding:10px 12px;align-items:center;min-height:48px;font-size:14px}
+@media(hover:hover){.job summary:hover{background:var(--accent-soft);border-radius:15px}}
+.job summary::-webkit-details-marker{display:none}
+.job summary::after{content:'';width:7px;height:7px;transform:rotate(45deg);border:solid var(--accent);border-width:0 1.5px 1.5px 0;grid-area:1/3}
+.job[open] summary::after{transform:rotate(225deg)}
+.job strong{font-weight:600;font-size:15px;grid-column:1/3}
+.job .meta{grid-area:2/2/3/4;font-size:12px;font-variant-numeric:tabular-nums;color:var(--accent);text-align:right}
+.job .stage{font-size:13px;color:#536159}
+.job .track{grid-column:1/-1;color:var(--accent);margin-top:3px}
+.job:not([data-state=running],[data-state=completed]) :is(.meta,.track,[aria-current]){color:var(--warn)}
+.job ol{list-style:none;padding:0 12px;margin:0;font-size:14px;line-height:1.75;color:#536159}
+.job li::before{content:'○';display:inline-block;width:20px}
+.job .done::before{content:'✓';color:var(--accent)}
+.job [aria-current]{font-weight:600;color:var(--accent)}
+.job [aria-current]::before{content:'●'}
+.job .stamps{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;line-height:1.5;color:#536159;margin:6px 12px 12px}
+
+/* Keep controls out of the scrolling area. Give space back to transcripts and captions. */
+.app:has(#jobs:not([hidden])) .orb{width:min(16dvh,160px);min-width:0;min-height:0;flex:none}
+.app:has(#jobs:not([hidden])) .status{margin-top:4px}
+.app:has(#jobs:not([hidden])) :is(.toast,#transcript):empty{display:none}
+.app:not([data-caption-call]):has(#jobs:not([hidden])) main{padding:8px 0}
+.app:not([data-caption-call]):has(#jobs .job[open]) .orb{width:9dvh}
+.app[data-caption-call]:has(#jobs:not([hidden])){height:100dvh}
+.app[data-caption-call]:has(#jobs:not([hidden])) .callview{min-height:0}
+.app[data-caption-call]:has(#jobs:not([hidden])) main{min-height:0;overflow-y:auto;justify-content:safe center;padding:4px 0 8px}
+.app[data-caption-call]:has(#jobs:not([hidden])) main>*{flex-shrink:0}
+.app:has(#jobs:not([hidden])):has(#transcript:not([hidden]) .reply) .orb{width:10dvh}
+.app:has(#jobs:not([hidden])) #transcript:has(.reply){max-height:clamp(126px,24dvh,258px)}
+@media(max-height:760px){
+  .app[data-caption-call] #steps{margin-top:0}
+  .app[data-caption-call] #voiceRail{margin-top:6px}
+  .app:has(#jobs:not([hidden])) .orb{width:10dvh}
+  .app:has(#jobs:not([hidden])) #transcript:has(.reply){max-height:126px}
+  /* Give a long answer, live draft or expanded activity the first screen. */
+  .app[data-caption-call]:has(#steps[open],#draft:not([hidden]),#conversationChoices:not([hidden]),#transcript:not([hidden]) .reply) #jobs{
+    --single-toggle:block;--task-list:none
+  }
+}
+@media(max-height:650px){
+  .app[data-state=ready]:not([data-caption-call]):has(#jobs:not([hidden])) #sub{display:none}
+  .app:has(#jobs:not([hidden])) .selectors{margin-top:4px}
+  .app:has(#jobs:not([hidden])) #jobs{margin-block:0}
+  .app:has(#jobs:not([hidden])) #stepLog{max-height:76px}
+}

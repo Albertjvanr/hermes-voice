@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex">
+<meta name="csrf" content="__CSRF__">
+<title>Hermes Voice account setup</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="app">
+  <header><div class="brand">Hermes <span>Voice</span></div></header>
+  <section class="login setup" id="setup" aria-label="Account setup">
+    <h1>Create your account</h1>
+    <p class="help">One-time setup, available only on this computer. Choose the username and password you will use to sign in on all your devices.</p>
+    <form id="setupForm" class="form" method="post" action="/" novalidate>
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" required aria-describedby="userHelp">
+        <p class="help" id="userHelp">3-32 characters: letters, digits, dot, dash or underscore.</p>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" maxlength="128" required aria-describedby="pwHelp">
+        <p class="help" id="pwHelp">12 to 128 characters. A long passphrase works well.</p>
+      </div>
+      <div class="field">
+        <label for="confirm">Confirm password</label>
+        <input id="confirm" name="confirm" type="password" autocomplete="new-password" maxlength="128" required>
+      </div>
+      <button class="primary" id="create" type="submit">Create account</button>
+      <p class="err" id="setupErr" role="alert"></p>
+    </form>
+    <div id="done" hidden role="status">
+      <h1 class="ok">Account created</h1>
+      <p id="doneText"></p>
+      <p class="help">You can close this page. Setup is now closed and cannot be used again.</p>
+    </div>
+  </section>
+</div>
+<script type="module" src="/setup.js"></script>
+</body>
+</html>

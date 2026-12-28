@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Hermes Voice</title>
+<meta name="theme-color" content="#245947">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hermes Voice">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" sizes="180x180" href="/static/icons/voice-b-180.png">
+<link rel="icon" href="/static/icons/favicon-b.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/voice-b-192.png">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="stylesheet" href="/static/app.css?v=public-1">
+<link rel="stylesheet" href="/static/progress.css?v=public-1">
+</head>
+<body>
+<div class="app" id="app" data-state="signedout">
+  <header>
+    <div class="brand">Hermes <span>Voice</span></div>
+    <button class="secondary small" id="signout" hidden>Sign out</button>
+  </header>
+
+  <section class="view login" id="login" hidden aria-label="Sign in">
+    <h1>Sign in</h1>
+    <p class="notice" id="setupNotice" role="status" hidden></p>
+    <form id="loginForm" class="form" method="post" action="/" novalidate>
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" required>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+      </div>
+      <div class="check">
+        <input id="remember" name="remember" type="checkbox" aria-describedby="rememberHelp">
+        <label for="remember">Remember this device for 30 days</label>
+      </div>
+      <p class="help" id="rememberHelp">Keeps you signed in on this device. It never keeps the microphone live: calls start only when you tap Start call and end when you leave this screen.</p>
+      <button class="primary" id="signin" type="submit">Sign in</button>
+      <p class="err" id="loginErr" role="alert"></p>
+    </form>
+    <button class="secondary" id="recheck" type="button" hidden>Check again</button>
+  </section>
+
+  <section class="view callview" id="call-view" hidden>
+    <section class="selectors" id="selectors" aria-label="Conversation setup">
+      <div class="field">
+        <label for="agent">Agent</label>
+        <div class="select-wrap"><select id="agent"></select></div>
+      </div>
+      <div class="field">
+        <label for="topic">Topic</label>
+        <div class="select-wrap"><select id="topic"></select></div>
+      </div>
+    </section>
+
+    <main>
+      <div class="orb" aria-hidden="true">
+        <svg viewBox="0 0 200 200">
+          <circle class="halo" id="halo" cx="100" cy="100" r="96"/>
+          <circle class="ring" cx="100" cy="100" r="62"/>
+          <g id="bars"></g>
+        </svg>
+        <div class="core"><i id="coreDot"></i></div>
+      </div>
+
+      <div class="status" aria-live="polite">
+        <p class="modetag" id="modeTag" hidden>Quick Call · Hermes</p>
+        <p class="enginetag" id="engineTag"></p>
+        <h1 id="label">Ready to talk</h1>
+        <p id="sub">Choose an agent and topic, then start the call.</p>
+        <div id="voiceRail" hidden aria-hidden="true"><i></i></div>
+      </div>
+
+      <button type="button" class="secondary" id="resumeAudio" hidden>Resume audio</button>
+      <details id="steps" hidden><summary>Activity <span id="clock" aria-live="off"></span></summary><ol id="stepLog" aria-label="Recent activity"></ol></details>
+      <p class="help" id="micHelp" role="alert" hidden></p>
+
+      <section id="jobs" hidden aria-labelledby="jobTitle">
+        <div class="jobHeader">
+          <h2 id="jobTitle">Background tasks<span id="jobCount"></span></h2>
+          <button type="button" id="jobMore" aria-expanded="false" aria-controls="jobList">Show all</button>
+        </div>
+        <div id="jobNote" role="status"></div>
+        <div id="jobList"></div>
+      </section>
+
+      <section class="transcript" id="transcript" hidden aria-label="Transcript"></section>
+      <section class="transcript" id="draft" hidden aria-live="off" aria-label="Temporary English captions">
+        <small id="draftStatus"></small><p id="draftText"></p>
+      </section>
+      <div class="row" id="conversationChoices" hidden aria-label="Reply to Hermes"></div>
+    </main>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <section class="quick" aria-label="Quick Call">
+      <button class="secondary quick-btn" id="quickCall" aria-pressed="false"><i class="bolt" aria-hidden="true"></i><span id="quickText">Quick Call <small>· Hermes</small></span></button>
+      <button class="linkbtn" id="quickClear" type="button" hidden aria-label="Clear the Quick Call conversation">Clear</button>
+    </section>
+
+    <section class="controls" aria-label="Call controls">
+      <button class="primary" id="call" aria-pressed="false">Start call</button>
+      <button class="secondary" id="mute" aria-pressed="false" disabled>Mute</button>
+      <button class="secondary" id="speed" type="button" aria-label="Playback speed 1×. Change to 1.5×" aria-live="polite">1×</button>
+      <button class="secondary" id="tx" aria-pressed="false" aria-controls="transcript draft">Show transcript</button>
+    </section>
+
+    <details class="live-details" id="liveSection" hidden>
+      <summary id="liveSummary">GPT-Live trial · Unavailable</summary>
+      <section class="quick live" aria-label="Quick Call Live trial">
+        <button class="secondary quick-btn" id="liveCall" aria-pressed="false" disabled><i class="bolt" aria-hidden="true"></i><span id="liveText">Live trial</span></button>
+        <button class="linkbtn" id="liveClear" type="button" hidden aria-label="Clear the Live trial conversation">Clear</button>
+        <p class="help" id="liveStatus" role="status"></p>
+      </section>
+    </details>
+
+    <p class="foot">Voice works only while this screen stays open. Leaving the app ends the call.</p>
+  </section>
+</div>
+
+<dialog id="approval" aria-labelledby="apTitle">
+  <h2 id="apTitle">Hermes needs your approval</h2>
+  <p id="apDesc"></p>
+  <pre id="apCmd"></pre>
+  <div class="row" id="apRow"></div>
+</dialog>
+
+<script type="module" src="/static/app.js?v=public-1"></script>
+</body>
+</html>
