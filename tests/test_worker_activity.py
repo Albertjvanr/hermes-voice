@@ -127,6 +127,7 @@ class QuickActivity(unittest.TestCase):
         self.reply('Forecast for London', 'forecast', city='London', country='bad')
         self.assertEqual(self.codes, [])
 
+    @patch.object(talk_worker, 'MODEL', 'fixture-model')
     def test_text_worker_writes_separate_activity_frames(self):
         # Exercise the actual JSON-lines boundary with an offline provider and profile.
         home = Path.cwd()
