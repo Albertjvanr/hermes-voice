@@ -320,11 +320,11 @@ test('wiring: the Live button starts only when the server reported Live availabl
   assert.match(html, /id="liveCall"[^>]*\bdisabled\b/) // disabled in static markup: needs a server-reported 'available'
 })
 
-test('unavailable Live status is shown even with the trial flag off (no hiding on enabled_flag)', () => {
+test('Settings retains unavailable diagnostics even with the trial flag off', () => {
   const app = readFileSync(new URL('../static/app.js', import.meta.url), 'utf8')
   assert.doesNotMatch(app, /liveSection'\)\.hidden = !\(liveStatus && liveStatus\.enabled_flag\)/)
   assert.match(app, /\$\('liveSection'\)\.hidden = !liveStatus/)
-  // a failed status read becomes a visible, disabled "unavailable" state, never a silently hidden section
+  // a failed read is still explained inside Settings, with no enabled trial button
   assert.match(app, /catch \{[\s\S]{0,200}liveStatus = \{ available: false[\s\S]{0,120}status unavailable/)
   const off = {
     enabled_flag: false, available: false, state: 'disabled',

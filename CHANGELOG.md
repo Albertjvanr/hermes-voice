@@ -2,6 +2,8 @@
 
 ## Unreleased — initial standalone candidate
 
+- Moved GPT-Live diagnostics off the call screen. While signed in and between calls, open Settings → Experimental features → Technical details to view them.
+
 - Single-owner setup and loopback service. Keep application state outside source control.
 - Quick conversation with limited information lookups and Full profile calls with gateway approvals.
 - Interruption, optional captions and streaming, playback speed, activity, transcripts and bounded reconnect.

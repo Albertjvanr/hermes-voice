@@ -13,13 +13,16 @@
 <link rel="icon" href="/static/icons/favicon-b.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/voice-b-192.png">
 <link rel="manifest" href="/static/manifest.webmanifest">
-<link rel="stylesheet" href="/static/app.css?v=public-1">
+<link rel="stylesheet" href="/static/app.css?v=public-2">
 <link rel="stylesheet" href="/static/progress.css?v=public-1">
 </head>
 <body>
 <div class="app" id="app" data-state="signedout">
   <header>
     <div class="brand">Hermes <span>Voice</span></div>
+    <button type="button" id="settingsButton" aria-label="Settings" aria-haspopup="dialog" aria-controls="voiceSettings" title="Settings" hidden>
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>
+    </button>
     <button class="secondary small" id="signout" hidden>Sign out</button>
   </header>
 
@@ -110,18 +113,27 @@
       <button class="secondary" id="tx" aria-pressed="false" aria-controls="transcript draft">Show transcript</button>
     </section>
 
-    <details class="live-details" id="liveSection" hidden>
-      <summary id="liveSummary">GPT-Live trial · Unavailable</summary>
-      <section class="quick live" aria-label="Quick Call Live trial">
-        <button class="secondary quick-btn" id="liveCall" aria-pressed="false" disabled><i class="bolt" aria-hidden="true"></i><span id="liveText">Live trial</span></button>
-        <button class="linkbtn" id="liveClear" type="button" hidden aria-label="Clear the Live trial conversation">Clear</button>
-        <p class="help" id="liveStatus" role="status"></p>
-      </section>
-    </details>
+    <div id="activeTrial" hidden></div>
 
     <p class="foot">Voice works only while this screen stays open. Leaving the app ends the call.</p>
   </section>
 </div>
+
+<dialog id="voiceSettings" aria-labelledby="settingsTitle">
+  <div class="settingsTop"><h2 id="settingsTitle">Settings</h2><button type="button" id="settingsDone" autofocus>Done</button></div>
+  <h3>Experimental features</h3>
+  <div class="trialRow">GPT-Live <span id="trialState">Checking…</span></div>
+  <div id="trialDock">
+    <section class="quick live" id="trialControls" aria-label="GPT-Live controls" hidden>
+        <button class="secondary quick-btn" id="liveCall" aria-pressed="false" disabled><i class="bolt" aria-hidden="true"></i><span id="liveText">Live trial</span></button>
+        <button class="linkbtn" id="liveClear" type="button" hidden aria-label="Clear the Live trial conversation">Clear</button>
+    </section>
+  </div>
+  <details class="live-details" id="liveSection" hidden>
+    <summary id="liveSummary">Technical details</summary>
+    <p id="liveStatus"></p>
+  </details>
+</dialog>
 
 <dialog id="approval" aria-labelledby="apTitle">
   <h2 id="apTitle">Hermes needs your approval</h2>
@@ -130,6 +142,6 @@
   <div class="row" id="apRow"></div>
 </dialog>
 
-<script type="module" src="/static/app.js?v=public-1"></script>
+<script type="module" src="/static/app.js?v=public-2"></script>
 </body>
 </html>

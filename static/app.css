@@ -221,3 +221,19 @@ dialog .row button{flex:1}
 @media(max-height:650px){
   .app[data-caption-call]:has(#transcript:not([hidden]) .reply) .orb{width:10dvh}
 }
+
+/* Keep experimental diagnostics out of the call controls. */
+#settingsButton,#settingsDone{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--accent);cursor:pointer;border-radius:12px}
+#settingsButton{margin-left:auto;margin-right:6px;line-height:0}
+#settingsButton:hover,#settingsDone:hover{background:var(--accent-soft)}
+#voiceSettings{width:min(92vw,390px);padding:16px 22px 12px;max-height:85dvh;overflow:auto}
+.settingsTop,.trialRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.settingsTop h2{margin:0;font-size:26px}
+#settingsDone{font-size:15px;font-weight:600}
+#voiceSettings h3{font-size:14px;font-weight:600;color:var(--accent);margin:16px 0 0;border-top:1px solid var(--line);padding-top:20px}
+.trialRow{margin-top:14px;font-size:17px}
+#trialState{color:var(--accent);background:var(--accent-soft);border-radius:20px;padding:4px 11px;font-size:14px}
+#trialControls[hidden],#liveCall[hidden]{display:none}
+#trialControls{margin-top:10px}
+#voiceSettings .live-details{text-align:left;font-size:14px;color:var(--accent);margin-top:4px}
+#liveStatus{line-height:1.5;color:var(--ink);overflow-wrap:anywhere;margin:2px 0 12px}

@@ -3,8 +3,8 @@ import { lineEl } from './transcript.js?v=public-1'
 import { taskPanel } from './tasks.js?v=public-1'
 // UI wiring: sign-in, agent/topic selection, orb, transcript, approvals, browser-backed CallController env.
 import { CallController } from './call.js?v=public-1'
-import { makePlayer } from './playback.js?v=public-1'
-import { bindSpeed } from './speed.js?v=public-1'
+import { makePlayer } from './playback.js?v=public-2'
+import { bindSpeed } from './speed.js?v=public-2'
 import { makeCaptureFactory } from './capture.js?v=public-1'
 import { NEW_TOPIC, TopicModel } from './topics.js'
 import { VoiceOrb } from './orb.js'
@@ -142,6 +142,12 @@ function show(view) {
   $('login').hidden = view !== 'login'
   $('call-view').hidden = view !== 'call'
   $('signout').hidden = view !== 'call'
+  $('settingsButton').hidden = view !== 'call' || guard.mode !== null
+  if (view !== 'call') {
+    $('voiceSettings').close()
+    $('liveSection').open = false
+    $('liveStatus').textContent = ''
+  }
   if (view === 'login') app.dataset.state = 'signedout'
 }
 
@@ -199,8 +205,14 @@ $('signout').onclick = async () => {
   try { await fetch('/api/logout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfNow || '' }, body: '{}' }) } catch {}
 }
 
-// Live trial availability. The section is shown whenever the server answered (also when the trial is off), with the
-// sanitised blockers; a refusal is shown honestly and the button stays disabled (it never starts anything by itself).
+// Diagnostics are opt-in. Opening Settings never starts a call or retries a provider.
+$('settingsButton').onclick = () => {
+  if (!csrf || guard.mode !== null) return
+  $('liveSection').open = false
+  $('voiceSettings').showModal()
+}
+$('settingsDone').onclick = () => $('voiceSettings').close()
+
 async function loadLiveState() {
   const gen = authGen
   try {
@@ -208,7 +220,7 @@ async function loadLiveState() {
     if (gen !== authGen) return
     liveStatus = r
   } catch {
-    // Never silently hide Live: a failed status read is shown as unavailable (the button stays disabled).
+    if (gen !== authGen) return
     liveStatus = { available: false, enabled_flag: false, message: 'Live trial status unavailable.', detail: null }
   }
   syncControls()
@@ -369,14 +381,22 @@ function syncControls() {
   $('quickCall').setAttribute('aria-pressed', String(active === 'quick'))
   $('quickCall').disabled = active === 'normal' || active === 'live' || (active === null && !guard.canStart('quick'))
   const lb = liveButtonState(liveStatus, active, liveClearing)
-  $('liveSection').hidden = !liveStatus // shown whenever the status is known, including unavailable/trial-off
-  $('liveSummary').textContent = active === 'live' ? 'GPT-Live trial · Active' : liveStatus?.available ? 'Quick Call · GPT-Live trial' : 'GPT-Live trial · Unavailable'
-  if (active === 'live') $('liveSection').open = true
+  const inLive = active === 'live'
+  $('settingsButton').hidden = $('call-view').hidden || active !== null
+  if (active !== null && $('voiceSettings').open) $('voiceSettings').close()
+  $('trialState').textContent = !liveStatus ? 'Checking…' : liveStatus.available ? 'Available' : liveStatus.state === 'disabled' ? 'Off' : 'Unavailable'
+  $('liveSection').hidden = !liveStatus
+  // Only an active Live call needs its End and Clear buttons on the call screen.
+  const dock = $(inLive ? 'activeTrial' : 'trialDock')
+  if ($('trialControls').parentNode !== dock) dock.append($('trialControls'))
+  $('activeTrial').hidden = !inLive
+  $('liveCall').hidden = !inLive && !liveStatus?.available
   $('liveCall').disabled = lb.disabled
   $('liveText').textContent = lb.text
   $('liveCall').setAttribute('aria-pressed', String(active === 'live'))
   $('liveStatus').textContent = active === 'live' ? '' : liveStatusText(liveStatus)
   $('liveClear').hidden = !(active === 'live' || transcripts.get('live').length || (liveStatus && liveStatus.has_conversation))
+  $('trialControls').hidden = $('liveCall').hidden && $('liveClear').hidden
   $('liveClear').disabled = liveClearing
   $('engineTag').textContent = talkOnly && (active || shownMode) === 'quick' ? 'Live lookups · No actions' : engineLabel(active || shownMode)
   $('quickClear').hidden = !clearVisible({ mode: active, quickLines: transcripts.get('quick').length, hasConversation: quickHasConversation })
