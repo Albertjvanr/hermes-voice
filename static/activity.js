@@ -87,6 +87,8 @@ export function activityPanel($) {
       show(current)
     } else if (s==='speaking') {
       start(); row('Speaking')
+    } else if (s==='muted' && info?.quickIdle && timer!==null) {
+      row('Muted'); stop()
     } else if (s==='listening' && timer!==null) {
       row('Listening'); stop()
     }

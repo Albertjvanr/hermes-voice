@@ -349,3 +349,32 @@ test('late finals never wipe an active English preview; background clears it', a
   h.call.foregroundLost()
   assert.deepEqual(h.events.filter(e=>e[0]==='draft').at(-1), ['draft','',''])
 })
+
+test('Quick mute stops capture, not a pending reply or playback', async () => {
+  const h = harness()
+  await h.call.start({ mode: 'quick', csrf: 'c' })
+  h.sockets[0].onopen()
+  msg(h, {type:'ready', session_id:'s1'})
+  msg(h, {type:'state', state:'thinking', turn:1})
+  h.call.setMuted(true)
+  assert.equal(h.call.state, 'thinking')
+  const sent = h.sockets[0].sent.length
+  h.frame(LOUD, 30)
+  assert.equal(h.sockets[0].sent.length, sent)
+  h.playing = true
+  h.call.playbackStarted()
+  assert.equal(h.call.state, 'speaking')
+  msg(h, {type:'tts_end', turn:1})
+  h.playing = false
+  h.call.playbackIdle()
+  assert.equal(h.call.state, 'muted')
+  // Interrupted audio may never send tts_end. A subsequent timeout must still settle.
+  h.call.ttsEnded = false
+  msg(h, {type:'barged', turn:1})
+  msg(h, {type:'state', state:'thinking', turn:2})
+  msg(h, {type:'state', state:'listening', turn:2})
+  assert.equal(h.call.state, 'muted')
+  h.call.setMuted(false)
+  assert.equal(h.call.state, 'listening')
+  h.call.end()
+})
