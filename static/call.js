@@ -63,6 +63,9 @@ export class CallController {
   _set(state, info) {
     if (this.state === state && !info) return
     this.state = state
+    if (state === 'muted' && this.binding?.mode === 'quick' && !info?.resumed) {
+      info = { ...info, quickIdle: !this.thinking && this.ttsEnded && !this.env.player.isPlaying() }
+    }
     this.ui.onState(state, info)
   }
 
@@ -212,7 +215,7 @@ export class CallController {
       t.enabled = !this.muted
     }
     this.backendReady = true
-    this._set(this.muted ? 'muted' : this._phase(), { resumed:true })
+    this._set(this._phase(), { resumed:true })
     for (const ev of m.events || []) {
       if (ev.event_id <= this.lastEvent) continue
       if (ev.type === 'transcript' && !this._stale(ev.turn)) this.ui.onTranscript(ev.role,ev.text)
@@ -263,15 +266,17 @@ export class CallController {
       this.preRoll.clear()
     }
     this._send({ type: 'mute', muted: this.muted })
-    if (!this.ended && !this.recovery) this._set(this.muted ? 'muted' : this._phase())
+    if (!this.ended && !this.recovery) this._set(this._phase())
   }
 
   _phase() {
-    if (this.muted) return 'muted'
+    // Quick mute affects the microphone, not an answer in progress.
+    if (this.muted && this.binding?.mode !== 'quick') return 'muted'
     if (this.capturing) return 'listening'
     // Queued/decoding audio still counts for interruption, but is not speech yet.
     if (this.env.player.isPlaying()) return this.env.player.hasSource?.() === false ? 'thinking' : 'speaking'
-    return this.thinking ? 'thinking' : 'listening'
+    if (this.thinking || (this.muted && !this.ttsEnded)) return 'thinking'
+    return this.muted ? 'muted' : 'listening'
   }
 
   // ---- microphone frames ----------------------------------------------------------------------
@@ -361,6 +366,7 @@ export class CallController {
         this._set('listening', { sessionId: m.session_id })
         break
       case 'barged':
+        if (this.binding?.mode === 'quick') this.ttsEnded = true
         this.env.player.stopAll()
         this.choicePending = null
         if (this.probeId && m.probe_id && this.probeId !== m.probe_id) this.env.player.pause()
@@ -374,7 +380,7 @@ export class CallController {
           this.probeId = null
           this.env.player.resume()
           this.thinking = !!m.busy
-          this._set(this.muted ? 'muted' : this._phase())
+          this._set(this._phase())
         }
         break
       case 'state':

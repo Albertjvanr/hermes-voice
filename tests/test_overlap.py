@@ -136,3 +136,142 @@ class Spec(unittest.IsolatedAsyncioTestCase):
         self.pipe.read.side_effect=asyncio.Event().wait;self.s.prepare(self.q);await asyncio.sleep(.01)
         await self.s.submit(self.q);await self.s.interrupt()
         self.assertFalse(self.s.turns);self.assertEqual((await self.s.next_event())['type'],'complete')
+
+    def quick_call(self):
+        ws = self.ws = AsyncMock(closed=False)
+        return VoiceCall(ws, self.cfg, self.s, None, ready_extra={'mode': 'quick'})
+
+    async def test_mute_during_final_recognition_keeps_one_confirmed_question(self):
+        c = self.quick_call()
+        started, finish = asyncio.Event(), asyncio.Event()
+        async def recognize(pcm16, sample_rate=16000):
+            started.set()
+            await finish.wait()
+            return self.q
+        self.s.transcribe = recognize
+        await c._on_text(json.dumps(dict(type='utterance_start', utt_id='one')))
+        c._on_audio(bytes(16000))
+        self.s.prepare(self.q, owner=c.stable)
+        await c._on_text(json.dumps(dict(type='utterance_end', utt_id='one')))
+        await asyncio.wait_for(started.wait(), 1)
+        await c._on_text(json.dumps(dict(type='mute', muted=True)))
+        finish.set()
+        await asyncio.wait_for(asyncio.gather(*c.tasks), 1)
+        self.assertTrue(c.muted)
+        self.assertTrue(c.busy)
+        assert self.s.task is not None
+        await self.s.task
+        self.real.send.assert_awaited_once_with(turns=[self.q], effort=self.s.effort, confirmed=True)
+        self.assertEqual(self.s.turns, [self.q, 'Final.'])
+        await self.pump(c)
+        self.assertFalse(c.busy)
+        self.assertEqual(c.tts_q.get_nowait(), (c.turn, 'Final.'))
+
+    async def pump(self, c):
+        task = asyncio.create_task(c._events())
+        try:
+            async with asyncio.timeout(1):
+                while c.busy or not self.s.events.empty():
+                    await asyncio.sleep(0)
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    async def test_mute_mid_capture_drops_partial_speech(self):
+        c = self.quick_call()
+        self.s.transcribe = AsyncMock(return_value=self.q)
+        await c._on_text(json.dumps(dict(type='utterance_start', utt_id='one')))
+        c._on_audio(bytes(16000))
+        await c._on_text(json.dumps(dict(type='mute', muted=True)))
+        await c._on_text(json.dumps(dict(type='utterance_end', utt_id='one')))
+        await asyncio.gather(*c.tasks)
+        self.s.transcribe.assert_not_awaited()
+        self.real.send.assert_not_called()
+
+    async def test_stalled_first_reply_recovers_and_allows_next_question(self):
+        c = self.quick_call()
+        self.s.FIRST_REPLY_SECONDS = .03
+        self.real.read.side_effect = asyncio.Event().wait
+        await c._process(0, b'', False, recognized=self.q)
+        assert self.s.task is not None
+        await asyncio.wait_for(self.s.task, 1)
+        await self.pump(c)
+        self.real.stop.assert_awaited_once()
+        self.assertFalse(c.busy or self.s.closed or self.s.turns or self.s.pending_user)
+        self.assertTrue(c.tts_q.empty())
+        sent = [x.args[0] for x in self.ws.send_json.await_args_list]
+        self.assertEqual(sent[-2]['state'], 'listening')
+        self.assertEqual(sent[-1]['type'], 'notice')
+        self.real.proc = None
+        self.real.read.side_effect = [{'delta':'Next.'}, {'done':True}]
+        await self.s.submit('Next question')
+        assert self.s.task is not None
+        await self.s.task
+        self.real.start.assert_awaited_once()
+        self.assertEqual(self.s.turns, ['Next question', 'Next.'])
+
+    async def test_stalled_promoted_draft_does_not_retry_or_leak(self):
+        self.s.FIRST_REPLY_SECONDS = .03
+        self.pipe.read.side_effect = asyncio.Event().wait
+        self.s.prepare(self.q)
+        await self.s.submit(self.q)
+        assert self.s.task is not None
+        await asyncio.wait_for(self.s.task, 1)
+        self.pipe.stop.assert_awaited_once()
+        self.real.send.assert_not_called()
+        self.assertIsNone(self.s.adopted)
+        self.assertFalse(self.s.turns)
+        self.assertTrue((await self.s.next_event())['timed_out'])
+
+    async def test_first_reply_timer_is_not_a_whole_answer_timeout(self):
+        self.s.FIRST_REPLY_SECONDS = .03
+        async def read():
+            if self.real.read.await_count == 1:
+                return {'delta': 'First.'}
+            await asyncio.sleep(.07)
+            return {'done': True}
+        self.real.read.side_effect = read
+        await self.s.submit(self.q)
+        assert self.s.task is not None
+        await self.s.task
+        self.assertEqual(self.s.turns, [self.q, 'First.'])
+
+    async def test_short_first_sentence_is_spoken_before_next_sentence(self):
+        c = self.quick_call()
+        c.busy = True
+        c.active_turn = c.turn
+        self.s.events.put_nowait(dict(type='delta', text='It is Tokyo. The city'))
+        pump = asyncio.create_task(c._events())
+        try:
+            self.assertEqual(await asyncio.wait_for(c.tts_q.get(), .3), (0, 'It is Tokyo.'))
+        finally:
+            pump.cancel()
+            await asyncio.gather(pump, return_exceptions=True)
+
+    async def test_lookup_has_a_separate_bounded_budget(self):
+        self.s.FIRST_REPLY_SECONDS = .03
+        self.s.LOOKUP_SECONDS = .2
+        async def lookup():
+            if self.real.read.await_count == 1:
+                return {'activity': 'search'}
+            if self.real.read.await_count == 2:
+                await asyncio.sleep(.07)
+                return {'activity': 'thinking'}
+            if self.real.read.await_count == 3:
+                return {'delta': 'Result.'}
+            return {'done': True}
+        self.real.read.side_effect = lookup
+        await self.s.submit(self.q)
+        assert self.s.task is not None
+        await asyncio.wait_for(self.s.task, 1)
+        self.assertEqual(self.s.turns, [self.q, 'Result.'])
+
+    async def test_close_during_recognition_never_submits(self):
+        c = self.quick_call()
+        async def close_before_return(pcm16, sample_rate=16000):
+            c.closing = True
+            return self.q
+        self.s.transcribe = close_before_return
+        await c._process(0, b'fixture', False)
+        self.real.send.assert_not_called()
+        self.assertFalse(c.busy)

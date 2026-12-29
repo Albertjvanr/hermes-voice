@@ -60,6 +60,7 @@ class VoiceCall:
         self.preview = preview
         self.preview_task = None
         talk = cfg.talk_only and self.ready_extra.get('mode')=='quick' and isinstance(session,Talk)
+        self.quick_conversation = talk
         self.prepare = talk and cfg.talk_prepare
         self.stream_first = talk and cfg.talk_stream and hasattr(tts,'blocks')
         self.preview_step = 9600 if self.prepare else STEP
@@ -417,10 +418,8 @@ class VoiceCall:
         self.submit_t, self.first_delta_logged = time.monotonic(), False
         self.first_sentence_logged = self.first_audio_logged = False
         try:
-            if self.prepare and (self.closing or self.ws.closed or not self.auth_ok() or self.muted):
-                self.sess.discard()
-                self.busy=False
-                return
+            # utterance_end committed the audio before recognition started. Mute
+            # drops partial capture and speculative drafts, not the final question.
             if self.prepare:
                 await self.sess.submit(context + text, interrupted=flag,owner=owner)
             else:
@@ -453,7 +452,8 @@ class VoiceCall:
                     if self.draining or not self.busy: continue
                     log.info("latency first_delta_ms=%s", self._since_submit())
                 reply += ev.get("text", "")
-                for s in self.chunker.feed(ev.get("text", "")):
+                for s in self.chunker.feed(ev.get("text", ""),
+                                           short_first=self.quick_conversation and not self.first_sentence_logged):
                     self._queue_sentence(s)
             elif kind == "admitted":
                 if self.busy and not self.draining and isinstance(ev.get("elapsed_ms"), (int, float)):
@@ -465,6 +465,15 @@ class VoiceCall:
                     reply = ""
                     continue
                 turn = self.turn
+                if self.quick_conversation and ev.get('timed_out'):
+                    self.busy = False
+                    self.chunker = SentenceChunker()
+                    reply = ''
+                    await self.send(type='state', state='listening', turn=turn)
+                    if turn == self.turn and not self.closing:
+                        await self.send(type='notice', turn=turn,
+                                        message='No reply in time. Please try again.')
+                    continue
                 await self._clear_approvals()
                 if turn == self.turn and not self.first_delta_logged: await self.activity('preparing')
                 if turn != self.turn:

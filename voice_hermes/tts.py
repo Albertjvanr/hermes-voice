@@ -46,7 +46,7 @@ class SentenceChunker:
             self.pending += ' ' if self.pending.endswith(('.', '?', '!', ':', ',')) else '. '
         self.pending += clean
 
-    def feed(self, delta: str) -> list:
+    def feed(self, delta: str, *, short_first: bool = False) -> list:
         self.buf += delta
         out = []
         start = 0
@@ -64,7 +64,10 @@ class SentenceChunker:
                 elif marker[0] in ' \t' and (_NUMBER_PREFIX.fullmatch(part) or part.rfind('[') > part.rfind(']')):
                     continue  # don't split a numbered prefix or a link label like [Dr. Gray]
                 self._collect(part)
-                if len(self.pending) >= self.min_chars and self.pending:
+                # Don't wait for a second sentence to speak a short Quick answer.
+                # Keep headings, list prefixes and subsequent chunks grouped.
+                opening = short_first and not out and self.pending.endswith(('.', '?', '!'))
+                if self.pending and (opening or len(self.pending) >= self.min_chars):
                     out.append(self.pending)
                     self.pending = ''
             start = match.end()

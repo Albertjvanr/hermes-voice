@@ -88,6 +88,9 @@ class Pipe:
 
 
 class Talk(BackendSession):
+    FIRST_REPLY_SECONDS = 12.0
+    LOOKUP_SECONDS = 30.0
+
     def __init__(self, cfg, sid, turns):
         self.session_id, self.turns = sid, turns
         self.effort = cfg.talk_effort
@@ -129,16 +132,18 @@ class Talk(BackendSession):
             job.add_done_callback(reaped)
             log.info('overlap discarded')
 
-    async def _promote(self,draft,text):
+    async def _promote(self, draft, text, timer):
         answer=''
         while True:
             delta=await draft.queue.get()
             if delta is None: break
+            if delta.strip() and timer.when() is not None:
+                timer.reschedule(None)
             answer+=delta
             self.events.put_nowait(dict(type='delta',text=delta))
         if draft.failed:
             if not answer:
-                return await self._answer(text)
+                return await self._answer(text, timer)
             self.closed=True
             self.events.put_nowait(dict(type='closed'))
             return
@@ -182,7 +187,7 @@ class Talk(BackendSession):
         if self.draft and not FRESH.search(text) and self.draft.owner is owner and not interrupted and self.draft.matches(self.turns,text):
             self.adopted,self.draft=self.draft,None
             log.info('overlap accepted lead_ms=%d',(time.monotonic()-self.adopted.started)*1000)
-            self.task=asyncio.create_task(self._promote(self.adopted,text))
+            self.task=asyncio.create_task(self._run_turn(text, self.adopted))
             def settled(task):
                 if not task.cancelled() and self.task is task and self.adopted:
                     self.draft,self.adopted=self.adopted,None
@@ -191,15 +196,37 @@ class Talk(BackendSession):
             self.task.add_done_callback(settled)
         else:
             self.discard()
-            self.task=asyncio.create_task(self._answer(text))
+            self.task=asyncio.create_task(self._run_turn(text))
 
-    async def _answer(self,text):
+    async def _run_turn(self, text, draft=None):
+        # One deadline across draft promotion and fallback. No automatic resubmit.
+        try:
+            async with asyncio.timeout(self.FIRST_REPLY_SECONDS) as timer:
+                if draft is not None:
+                    await self._promote(draft, text, timer)
+                else:
+                    await self._answer(text, timer)
+        except TimeoutError:
+            log.warning('Quick Call first reply timed out')
+            self.pending_user = None
+            # Never let a late reply enter the next turn's stream.
+            try:
+                await self._release_adopted()
+                await self.text.stop()
+            except Exception:
+                self.closed = True
+                self.events.put_nowait(dict(type='closed'))
+                return
+            self.events.put_nowait(dict(type='complete', text='', timed_out=True))
+
+    async def _answer(self, text, timer):
         try:
             async with asyncio.timeout(60):
                 if not self.text.proc: await self.text.start()
                 await self.text.send(turns=self.turns+[text],effort=self.effort,confirmed=True)
                 answer=''
                 looking_up=False
+                lookup_deadline = asyncio.get_running_loop().time() + self.LOOKUP_SECONDS
                 while True:
                     msg=await self.text.read()
                     if not isinstance(msg,dict): raise BackendError('unexpected output')
@@ -209,6 +236,8 @@ class Talk(BackendSession):
                         allowed=('thinking','lookup_failed') if looking_up else ('weather','search','calculate','exchange')
                         if code not in allowed: raise BackendError('unexpected activity')
                         looking_up=not looking_up
+                        if looking_up:
+                            timer.reschedule(lookup_deadline)
                         self.events.put_nowait(dict(type='activity',code=code))
                         continue
                     if looking_up: raise BackendError('unfinished lookup')
@@ -219,6 +248,8 @@ class Talk(BackendSession):
                         return
                     if set(msg)!={'delta'} or not isinstance(msg['delta'],str):
                         raise BackendError('unexpected output')
+                    if msg['delta'].strip() and timer.when() is not None:
+                        timer.reschedule(None)
                     answer+=msg['delta']
                     self.events.put_nowait(dict(type='delta',text=msg['delta']))
         except Exception:

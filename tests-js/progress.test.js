@@ -31,6 +31,8 @@ test('activity rail ignores old turns, offline replay and late tools over playba
     assert.ok($('stepLog').children.every(row=>/^\d+:\d\d$/.test(row.children[1].textContent)))
     state('reconnecting'); p.show('web',3,true); assert.ok(rail.hidden)
     state('muted'); assert.ok(rail.hidden)
+    p.state('muted', {quickIdle:true})
+    assert.equal($('stepLog').children.at(-1).children[0], 'Muted')
   } finally {p.end(); delete globalThis.document}
   assert.ok(rail.hidden); assert.equal(rail.dataset.stage,undefined); assert.equal($('clock').textContent,'')
 })
