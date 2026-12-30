@@ -103,6 +103,19 @@ export function clearVisible({ mode, quickLines, hasConversation }) {
   return mode === 'quick' || quickLines > 0 || !!hasConversation
 }
 
+/** Opt-in Quick memory state for Settings. Anything but an exact known server state is Off. */
+export function memoryLabel(state) {
+  return state === 'on' ? 'On' : state === 'unavailable' ? 'Unavailable' : 'Off'
+}
+
+/** What follows "Quick Call · Hermes". "Read-only" only while memory is off; "No actions" only for the engine that
+ *  cannot act. */
+export function quickSuffix(talkOnly, state) {
+  const memory = memoryLabel(state)
+  if (memory === 'Off') return talkOnly ? 'Read-only' : ''
+  return 'Memory ' + memory.toLowerCase() + (talkOnly ? ' · No actions' : '')
+}
+
 /** Safari-specific, site-specific help; shown only after the browser actually refused the microphone. */
 export function micHelp(reason, detail, userAgent = '') {
   if (reason !== 'mic_denied') return ''

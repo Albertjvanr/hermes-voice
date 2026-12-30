@@ -56,6 +56,10 @@ class Backend:
         """Read-only Hermes persona/memory context for a Live call (default profile only)."""
         raise NotImplementedError
 
+    async def quick_memory(self, profile: str, request: dict) -> dict:  # pragma: no cover
+        """One opt-in Quick memory job for one operator-approved profile."""
+        raise NotImplementedError
+
 
 def pcm16_to_wav(pcm: bytes, rate: int = 16000) -> bytes:
     import io
@@ -264,6 +268,16 @@ class GatewayBackend(Backend):
             finally:
                 await asyncio.shield(w.stop())
         return res if isinstance(res, dict) else {"sections": {}, "unavailable": ["persona", "memory", "user"]}
+
+    async def quick_memory(self, profile: str, request: dict) -> dict:
+        root = self.config.state_dir / "tmp"
+        root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="quick-memory-", dir=root) as scratch:
+            w = await self._worker_for(profile)  # HERMES_HOME is exactly this profile's; the worker re-checks it
+            try:
+                return await w.call("quick_memory", profile=profile, request=request, scratch_dir=scratch, timeout=30)
+            finally:
+                await asyncio.shield(w.stop())
 
     async def open(self, profile: str, session_id, quick: bool = False, live: bool = False,
                    on_created=None) -> BackendSession:

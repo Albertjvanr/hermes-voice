@@ -27,10 +27,12 @@ from pathlib import Path
 from urllib.parse import quote
 
 if __package__:
+    from . import quick_memory_store
     from .voice_style import VOICE_STYLE
 else:
     # Like talk_worker, the gateway worker starts under -I without the application path.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import quick_memory_store
     from voice_style import VOICE_STYLE
     sys.path.pop(0)
 
@@ -618,6 +620,14 @@ class Worker:
             # Strictly the real default home (checked inside), read-only, no gateway contact.
             return await asyncio.to_thread(read_live_context, req.get("query") if isinstance(req.get("query"), str) else None,
                                            scratch_dir=req.get("scratch_dir"))
+        if cmd == "quick_memory":
+            # Opt-in and operator-approved per profile. No gateway contact; every proof is re-checked against THIS home.
+            scratch = req.get("scratch_dir")
+            if not isinstance(scratch, str) or not scratch:
+                raise ValueError("private scratch directory required")
+            return await asyncio.to_thread(
+                quick_memory_store.run, req.get("profile"), req.get("request"), wal_alias=scoped_wal_alias,
+                snapshot=lambda source: private_snapshot(source, parent=scratch))
         if cmd == "stt":
             from tools.transcription_tools import transcribe_audio
             res = await asyncio.to_thread(transcribe_audio, req["path"], None, "voice_mode")

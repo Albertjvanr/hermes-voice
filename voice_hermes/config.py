@@ -53,6 +53,7 @@ class Config:
     talk_effort: str = 'high'
     talk_prepare: bool = False
     talk_stream: bool = False
+    quick_memory: Path | None = None  # operator's private policy file, outside the checkout; None = off
     live_model: str = "gpt-live-1.1"
     live_url: str = "wss://api.openai.com/v1/live/sessions"
     live_max_seconds: float = 600.0  # hard cap per Live call
@@ -104,6 +105,7 @@ class Config:
             raise ValueError('Use loopback behind a trusted HTTPS proxy')
         mode = os.environ.get('VOICE_HERMES_QUICK_ENGINE','conversation')
         if mode not in ('gateway','conversation'): raise ValueError('unknown Quick engine')
+        memory = os.environ.get('VOICE_HERMES_QUICK_MEMORY','').strip()
         extra = tuple(o.strip() for o in os.environ.get("VOICE_HERMES_ALLOWED_ORIGINS", "").split(",") if o.strip())
         return cls(
             host=host,
@@ -117,6 +119,7 @@ class Config:
             talk_only=mode=='conversation',
             talk_prepare=mode=='conversation' and os.environ.get('VOICE_HERMES_TALK_PREPARE')=='1',
             talk_stream=mode=='conversation' and os.environ.get('VOICE_HERMES_TALK_STREAM')=='1',
+            quick_memory=Path(memory) if memory else None,
             talk_effort=os.environ.get('VOICE_HERMES_QUICK_EFFORT','high'),
             # Browsers treat http://localhost and http://127.0.0.1 as secure contexts, but Safari drops
             # Secure cookies there; set VOICE_HERMES_INSECURE_COOKIE=1 for plain-http loopback only.

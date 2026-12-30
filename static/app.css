@@ -232,7 +232,7 @@ dialog .row button{flex:1}
 #settingsDone{font-size:15px;font-weight:600}
 #voiceSettings h3{font-size:14px;font-weight:600;color:var(--accent);margin:16px 0 0;border-top:1px solid var(--line);padding-top:20px}
 .trialRow{margin-top:14px;font-size:17px}
-#trialState{color:var(--accent);background:var(--accent-soft);border-radius:20px;padding:4px 11px;font-size:14px}
+#trialState,#memoryState{color:var(--accent);background:var(--accent-soft);border-radius:20px;padding:4px 11px;font-size:14px}
 #trialControls[hidden],#liveCall[hidden]{display:none}
 #trialControls{margin-top:10px}
 #voiceSettings .live-details{text-align:left;font-size:14px;color:var(--accent);margin-top:4px}

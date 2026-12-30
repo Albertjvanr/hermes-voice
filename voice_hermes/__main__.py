@@ -17,8 +17,18 @@ def main() -> None:
     sub.add_parser("serve", help="run the server (loopback only by default)")
     sub.add_parser("setup", help="open the one-time owner setup page on 127.0.0.1:8798 for 15 minutes")
     sub.add_parser("status", help="say whether the owner account exists (prints no secrets)")
+    sub.add_parser("memory-scope", help="print the owner scope for a private Quick memory policy")
     args = ap.parse_args()
     cfg = Config.from_env()
+    if args.cmd == "memory-scope":
+        import sqlite3
+        from .accounts import owner_scope
+        try:
+            print(owner_scope(cfg.state_dir))
+        except (ValueError, OSError, sqlite3.Error):
+            print("No enrolled owner. Run ./run.sh setup first.", file=sys.stderr)
+            sys.exit(1)
+        return
     if args.cmd == "status":
         from .accounts import AccountDB
         print("Owner account: %s" % ("set up" if AccountDB(cfg.state_dir).has_owner() else "NOT set up (run ./run.sh setup)"))

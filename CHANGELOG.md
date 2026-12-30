@@ -2,6 +2,8 @@
 
 ## Unreleased — initial standalone candidate
 
+- Added optional Quick Call memory, off by default. A private operator policy allows named profiles to save a small fixed set of stated preferences to an existing holographic store. New data handling: enabled stores can be written, and recalled preferences reach the model provider. To roll back, blank `VOICE_HERMES_QUICK_MEMORY` and restart; saved records stay in the Hermes store. See the README for setup and limitations.
+
 - Moved GPT-Live diagnostics off the call screen. While signed in and between calls, open Settings → Experimental features → Technical details to view them.
 
 - Single-owner setup and loopback service. Keep application state outside source control.

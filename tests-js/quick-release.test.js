@@ -6,5 +6,5 @@ test('Quick Call versioned playback and conversation engine label',()=>{
  const version = source('index.html').match(/app\.js\?v=([\w-]+)/)[1]
  assert.ok(source('app.js').includes('playback.js?v='+version))
  assert.ok(source('app.js').includes('Live lookups · No actions'))
- assert.ok(source('app.js').includes('Hermes · Read-only'))
+ assert.ok(source('app.js').includes('quickSuffix(talkOnly, quickMemory)'))
 })

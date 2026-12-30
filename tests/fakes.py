@@ -68,6 +68,11 @@ class FakeBackend(Backend):
         self.live_context_gate = None
         self.live_created_id = None  # a gateway id the worker announced BEFORE the open resolved
         self.live_open_fail_after_created = None  # raise this after announcing it
+        self.memory_calls: list = []  # (profile, request) of every opt-in Quick memory job
+
+    async def quick_memory(self, profile, request):
+        self.memory_calls.append((profile, request))
+        return {"status": "ok", "facts": {}}
 
     async def list_profiles(self):
         return [{"name": n, "label": n} for n in self.data]

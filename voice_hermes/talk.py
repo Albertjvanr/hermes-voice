@@ -101,6 +101,22 @@ class Talk(BackendSession):
         self.task = None
         self.closed = False
         self.pending_user = None
+        self.memory = None  # opt-in quick_memory.Listener, attached by the app; None = off
+        self.learnable = None  # this turn's confirmed user text, offered to memory only if the turn completes
+
+    def _recall(self,text):
+        # Cached facts only, so this never waits. Public lookup turns must not carry personal facts.
+        if self.memory is None or FRESH.search(text): return []
+        try: return self.memory.recall(text)
+        except Exception:
+            log.warning('quick memory recall failed')
+            return []
+
+    def _learn(self):
+        text,self.learnable = self.learnable,None
+        if self.memory is None or not text: return
+        try: self.memory.learn(text)
+        except Exception: log.warning('quick memory learning failed')
 
     async def start(self):
         if self.effort not in ('low','high'): raise BackendError('unsupported effort')
@@ -145,6 +161,7 @@ class Talk(BackendSession):
         self.pending_user=None
         self.turns[:]=(self.turns+[text,answer])[-24:]
         self.events.put_nowait(dict(type='complete',text=answer))
+        self._learn()
 
     async def _release_adopted(self):
         if self.adopted:
@@ -173,13 +190,16 @@ class Talk(BackendSession):
     async def submit(self,text,interrupted=False,voice_context=None,*,owner=None):
         if self.closed or (self.task and not self.task.done()) or voice_context is not None:
             raise BackendError('cannot submit')
+        # Interrupted turns carry playback context or joined speech: neither recalled nor learned from.
+        self.learnable = None if interrupted else text
+        facts = [] if interrupted else self._recall(text)
         # A pause can split a question from its qualifier. Keep only the unfinished
         # user side, never speculative assistant output; restrict it to this call.
         if interrupted and self.pending_user:
             text = ('Previous unfinished user speech: ' + self.pending_user[-3500:] +
                     '\nLatest speech (corrections take precedence): ' + text)[-12000:]
         self.pending_user = text
-        if self.draft and not FRESH.search(text) and self.draft.owner is owner and not interrupted and self.draft.matches(self.turns,text):
+        if self.draft and not facts and not FRESH.search(text) and self.draft.owner is owner and not interrupted and self.draft.matches(self.turns,text):
             self.adopted,self.draft=self.draft,None
             log.info('overlap accepted lead_ms=%d',(time.monotonic()-self.adopted.started)*1000)
             self.task=asyncio.create_task(self._promote(self.adopted,text))
@@ -191,13 +211,14 @@ class Talk(BackendSession):
             self.task.add_done_callback(settled)
         else:
             self.discard()
-            self.task=asyncio.create_task(self._answer(text))
+            self.task=asyncio.create_task(self._answer(text,facts))
 
-    async def _answer(self,text):
+    async def _answer(self,text,facts=()):
         try:
             async with asyncio.timeout(60):
                 if not self.text.proc: await self.text.start()
-                await self.text.send(turns=self.turns+[text],effort=self.effort,confirmed=True)
+                await self.text.send(turns=self.turns+[text],effort=self.effort,confirmed=True,
+                                     **(dict(facts=facts) if facts else {}))
                 answer=''
                 looking_up=False
                 while True:
@@ -216,6 +237,7 @@ class Talk(BackendSession):
                         self.pending_user = None
                         self.turns[:]=(self.turns+[text,answer])[-24:]
                         self.events.put_nowait(dict(type='complete',text=answer))
+                        self._learn()
                         return
                     if set(msg)!={'delta'} or not isinstance(msg['delta'],str):
                         raise BackendError('unexpected output')
@@ -227,6 +249,7 @@ class Talk(BackendSession):
             self.events.put_nowait(dict(type='closed'))
 
     async def interrupt(self):
+        self.learnable = None
         self.discard()
         if self.task and not self.task.done():
             self.task.cancel()
@@ -237,7 +260,7 @@ class Talk(BackendSession):
 
     async def close(self):
         self.closed=True
-        self.pending_user = None
+        self.pending_user = self.learnable = None
         if self.task and not self.task.done():
             self.task.cancel()
             await asyncio.gather(self.task,return_exceptions=True)
