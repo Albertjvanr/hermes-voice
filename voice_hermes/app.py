@@ -15,9 +15,10 @@ from .call import VoiceCall
 from .recovery import Lease
 from .preview import LocalPreview
 from .progress import TaskFeed
-from .config import Config
+from .config import APP_DIR, Config
 from .live import LiveCall, LiveProvider, LiveStatusStore, LiveStore, WsProvider, readiness
 from .quick import QUICK_LABEL, QUICK_NAME, QUICK_PROFILE, QuickStore
+from .quick_memory import PolicyError, QuickMemory, load_policy
 from .tts import EdgeTts
 
 log = logging.getLogger("voice_hermes")
@@ -43,7 +44,6 @@ def create_app(config: Config, backend: Backend | None = None, tts=None, live_pr
     from .talk import Room
     saved_quick = QuickStore(cfg.state_dir)
     qstore = Room() if cfg.talk_only else saved_quick
-    quick_label = QUICK_LABEL + (' · Read-only' if cfg.talk_only else '')
     lstore = LiveStore(cfg.state_dir)  # GPT-Live trial: its own conversation, history, gateway session and usage ledger
     lstatus = LiveStatusStore(cfg.state_dir)
     live_calls: set = set()  # every Live call from construction (so Clear/logout reach a call still connecting)
@@ -171,7 +171,9 @@ def create_app(config: Config, backend: Backend | None = None, tts=None, live_pr
 
     async def api_quick(request):
         require_api(request)
+        memory = qmem.status() if qmem is not None else qmem_state  # a word only: never a profile, path or fact
         return _json({"label": quick_label, "name": QUICK_NAME, **({"talk_only": True} if cfg.talk_only else {}),
+                      **({"memory": memory} if memory != "off" else {}),
                       "has_conversation": qstore.current() is not None})
 
     async def released(call, done) -> bool:
@@ -198,6 +200,8 @@ def create_app(config: Config, backend: Backend | None = None, tts=None, live_pr
         require_api(request, mutating=True)
         q["epoch"] += 1  # any quick start still opening a conversation is now stale and will discard it
         q["cleared"] = q["epoch"]
+        if qmem is not None:
+            qmem.drop_waiting()  # preferences already stored stay (disclosed in Settings)
         async with clear_lock:  # overlapping clears run one at a time; starts after this one wait for it
             # Snapshot the exact conversation being cleared. Starts that began before are stale (epoch) and starts
             # that begin now wait on this lock, so nothing can change `current` until we are done: only THAT id is
@@ -292,6 +296,8 @@ def create_app(config: Config, backend: Backend | None = None, tts=None, live_pr
                 return
             if sess.session_id and qstore.current() != sess.session_id:
                 qstore.set_current(sess.session_id)
+            if qmem is not None:  # conversation engine only; reads and writes happen in the background
+                sess.memory = qmem.bind(lambda: auth.get(s.sid) is not None)
             call = VoiceCall(ws, cfg, sess, tts_impl, preview=preview, auth_ok=lambda: auth.get(s.sid) is not None, auth_sid=s.sid,
                              ready_extra={"mode": "quick", "label": quick_label})
             sess = None  # ownership passes to the call, which closes it
@@ -509,7 +515,21 @@ def create_app(config: Config, backend: Backend | None = None, tts=None, live_pr
         from .preview import PYTHON as preview_python
         preview = LocalPreview(enabled=backend is None and bool(preview_python))
     backend = backend or GatewayBackend(cfg)
-    app = web.Application(middlewares=[guard], client_max_size=64 * 1024)
+    qmem, qmem_state = None, "off"
+    if cfg.quick_memory is not None:
+        try:
+            if not cfg.talk_only:
+                raise PolicyError("the conversation engine is required")
+            policy = load_policy(cfg.quick_memory, APP_DIR)
+            if policy is not None:
+                qmem = QuickMemory(policy, backend.quick_memory, lambda: accounts.owner_scope(cfg.state_dir))
+        except PolicyError as exc:
+            qmem_state = "unavailable"
+            log.warning("quick memory disabled: %s", exc)
+    # "Read-only" only while memory is off; "No actions" only for the engine that cannot act.
+    memory_off = qmem is None and qmem_state == "off"
+    quick_label = QUICK_LABEL + ((' · Read-only' if memory_off else ' · No actions') if cfg.talk_only else '')
+    app =web.Application(middlewares=[guard], client_max_size=64 * 1024)
     app.cleanup_ctx.append(preview.lifecycle)
     app["calls"] = set()
     app["config"] = cfg
@@ -534,6 +554,8 @@ def create_app(config: Config, backend: Backend | None = None, tts=None, live_pr
             await c.terminate("server_shutdown")
         await asyncio.gather(*(asyncio.wait_for(c.cleaned.wait(), cfg.live_close_timeout + cfg.live_open_release + 10) for c in calls),
                              return_exceptions=True)
+        if qmem is not None:
+            await qmem.close()
     app.on_shutdown.append(on_shutdown)
     app.router.add_get("/api/profiles", api_profiles)
     app.router.add_get("/api/profiles/{profile}/sessions", api_sessions)

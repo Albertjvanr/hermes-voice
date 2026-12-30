@@ -10,7 +10,7 @@ import { NEW_TOPIC, TopicModel } from './topics.js'
 import { VoiceOrb } from './orb.js'
 import { createLoginController, SETUP_NOTICE } from './auth.js'
 import { LIVE_ENDED_COPY, LiveController, engineLabel, liveButtonState, liveStatusText, makePcmPlayer } from './live.js'
-import { ModeGuard, QUICK_ENDED_COPY, QUICK_LABEL, Transcripts, clearVisible, micHelp } from './quick.js'
+import { ModeGuard, QUICK_ENDED_COPY, QUICK_LABEL, Transcripts, clearVisible, memoryLabel, micHelp, quickSuffix } from './quick.js'
 
 const $ = id => document.getElementById(id)
 const app = $('app')
@@ -20,6 +20,7 @@ let player = null
 const playbackSpeed = bindSpeed($('speed'), rate => player?.setRate?.(rate))
 const guard = new ModeGuard() // which call mode is live (one at a time) and whether a Quick clear is running
 let talkOnly = false
+let quickMemory = 'off' // server-side state word only
 let quickHasConversation = false // server-side: a quick conversation exists (never its id)
 const transcripts = new Transcripts() // normal and Quick transcripts are separate
 let liveStatus = null // server readiness for the GPT-Live trial (never credentials)
@@ -209,6 +210,7 @@ $('signout').onclick = async () => {
 $('settingsButton').onclick = () => {
   if (!csrf || guard.mode !== null) return
   $('liveSection').open = false
+  loadQuickState() // memory can become On or stop working after a call; this only reads its state
   $('voiceSettings').showModal()
 }
 $('settingsDone').onclick = () => $('voiceSettings').close()
@@ -234,7 +236,8 @@ async function loadQuickState() {
     if (gen !== authGen) return
     talkOnly = r.talk_only === true
     quickHasConversation = !!r.has_conversation
-  } catch { quickHasConversation = false }
+    quickMemory = r.memory
+  } catch {} // keep the last known state (sign-out resets it): a failed refresh must not hide Clear
   syncControls()
 }
 
@@ -377,7 +380,8 @@ function syncControls() {
   $('call').textContent = active === 'normal' ? 'End call' : 'Start call'
   $('call').setAttribute('aria-pressed', String(active === 'normal'))
   $('call').disabled = active === 'quick' || active === 'live' || (active === null && topicsBusy)
-  $('quickText').replaceChildren(...(active === 'quick' ? ['End Quick Call'] : ['Quick Call ', Object.assign(document.createElement('small'), { textContent: talkOnly ? '· Read-only' : '· Hermes' })]))
+  const suffix = quickSuffix(talkOnly, quickMemory)
+  $('quickText').replaceChildren(...(active === 'quick' ? ['End Quick Call'] : ['Quick Call ', Object.assign(document.createElement('small'), { textContent: '· ' + (suffix || 'Hermes') })]))
   $('quickCall').setAttribute('aria-pressed', String(active === 'quick'))
   $('quickCall').disabled = active === 'normal' || active === 'live' || (active === null && !guard.canStart('quick'))
   const lb = liveButtonState(liveStatus, active, liveClearing)
@@ -386,6 +390,7 @@ function syncControls() {
   if (active !== null && $('voiceSettings').open) $('voiceSettings').close()
   $('trialState').textContent = !liveStatus ? 'Checking…' : liveStatus.available ? 'Available' : liveStatus.state === 'disabled' ? 'Off' : 'Unavailable'
   $('liveSection').hidden = !liveStatus
+  $('memoryState').textContent = memoryLabel(quickMemory)
   // Only an active Live call needs its End and Clear buttons on the call screen.
   const dock = $(inLive ? 'activeTrial' : 'trialDock')
   if ($('trialControls').parentNode !== dock) dock.append($('trialControls'))
@@ -402,7 +407,7 @@ function syncControls() {
   $('quickClear').hidden = !clearVisible({ mode: active, quickLines: transcripts.get('quick').length, hasConversation: quickHasConversation })
   $('quickClear').disabled = guard.clearing
   $('modeTag').hidden = !active
-  $('modeTag').textContent = active === 'live' ? 'Live trial · Hermes' : active === 'normal' ? `Full Call · ${$('agent').selectedOptions[0]?.textContent || 'Hermes'}` : talkOnly ? 'Quick Call · Hermes · Read-only' : 'Quick Call · Hermes'
+  $('modeTag').textContent = active === 'live' ? 'Live trial · Hermes' : active === 'normal' ? `Full Call · ${$('agent').selectedOptions[0]?.textContent || 'Hermes'}` : ['Quick Call · Hermes', suffix].filter(Boolean).join(' · ')
   $('mute').disabled = active === null || !!call?.recovery
   if (active === null) {
     $('mute').setAttribute('aria-pressed', 'false')
@@ -449,6 +454,8 @@ function newCall(mode, token) {
       if (mode === 'normal' && info && info.sessionId) topics.adopt(callProfile, info.sessionId)
       if (mode === 'quick' && s !== 'connecting') { quickHasConversation = true; syncControls() }
       setMode(s)
+      // Memory can stop working mid-call. Only asked when it is configured.
+      if (mode === 'quick' && s === 'listening' && memoryLabel(quickMemory) !== 'Off') loadQuickState()
       if (s==='reconnecting' || s==='connecting') $('resumeAudio').hidden=true
       if (s==='reconnecting' || s==='listening' && !info?.resumed) toast('')
       panel.state(s,info)
@@ -499,6 +506,7 @@ function newCall(mode, token) {
       guard.release(token) // only the owning call can release; a stale one is a no-op
       if (!wasLive) return
       panel.end()
+      if (mode === 'quick' && memoryLabel(quickMemory) !== 'Off') loadQuickState()
       $('resumeAudio').hidden=true; $('resumeAudio').onclick=null
       if (['resume_failed','resume_timeout'].includes(reason)) toast('')
       orb.reset()
