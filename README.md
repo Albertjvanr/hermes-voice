@@ -6,7 +6,7 @@ A self-hosted, single-owner browser companion for [Hermes Agent](https://hermes-
 
 ## Choose a call
 
-- **Quick Call** is read-only with the default `conversation` engine. Discuss a question, check public information or calculate. Public lookups require final speech recognition. Recent turns live in the server process until cleared or restarted. This is not a private offline model.
+- **Quick Call** is read-only with the default `conversation` engine. Discuss a question, check public information or calculate. Public lookups require final speech recognition. Recent turns live in the server process until cleared or restarted. This is not a private offline model. **Settings → Quick Call pause** sets the wait after you stop speaking: Standard (1.1 s, default) or Fast (0.75 s), which may cut in during longer pauses. It is saved in this browser and applies from the next Quick Call.
 - **Full Call** uses your selected profile and saved conversation. It can take real actions under that profile’s permissions and approvals. Interrupting speech does not undo an action. Do not give anyone else your Voice login.
 - Start explicitly, mute or interrupt, and expand the transcript or activity history. Keep the page visible. A short network loss can resume for up to 30 seconds without resubmitting requests or approvals. Hiding or locking ends audio. Check the transcript before repeating an uncertain request.
 

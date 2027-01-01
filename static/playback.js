@@ -9,7 +9,7 @@
 // * close() is idempotent and final: a closed player never creates a new context.
 
 import { makeAnalyserTap } from './analyser.js'
-import { rates } from './speed.js?v=public-1'
+import { rates } from './speed.js?v=quick-pause-1'
 
 export function makePlayer({ createContext, onIdle, onStart, rate = 1 }) {
   if (!rates.includes(rate)) rate = 1

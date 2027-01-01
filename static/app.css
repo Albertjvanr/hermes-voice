@@ -230,6 +230,8 @@ dialog .row button{flex:1}
 .settingsTop,.trialRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .settingsTop h2{margin:0;font-size:26px}
 #settingsDone{font-size:15px;font-weight:600}
+#voiceSettings .field{margin-top:14px}
+#voiceSettings .field .help{margin-top:8px}
 #voiceSettings h3{font-size:14px;font-weight:600;color:var(--accent);margin:16px 0 0;border-top:1px solid var(--line);padding-top:20px}
 .trialRow{margin-top:14px;font-size:17px}
 #trialState{color:var(--accent);background:var(--accent-soft);border-radius:20px;padding:4px 11px;font-size:14px}

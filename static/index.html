@@ -13,7 +13,7 @@
 <link rel="icon" href="/static/icons/favicon-b.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/voice-b-192.png">
 <link rel="manifest" href="/static/manifest.webmanifest">
-<link rel="stylesheet" href="/static/app.css?v=public-2">
+<link rel="stylesheet" href="/static/app.css?v=quick-pause-1">
 <link rel="stylesheet" href="/static/progress.css?v=public-1">
 </head>
 <body>
@@ -121,6 +121,16 @@
 
 <dialog id="voiceSettings" aria-labelledby="settingsTitle">
   <div class="settingsTop"><h2 id="settingsTitle">Settings</h2><button type="button" id="settingsDone" autofocus>Done</button></div>
+  <div class="field">
+    <label for="quickPause">Quick Call pause</label>
+    <div class="select-wrap">
+      <select id="quickPause" aria-describedby="quickPauseHelp">
+        <option value="standard" selected>Standard · 1.1 s</option>
+        <option value="fast">Fast · 0.75 s</option>
+      </select>
+    </div>
+    <p class="help" id="quickPauseHelp">The wait after you stop speaking. Fast may cut in during longer pauses. Applies to your next Quick Call.</p>
+  </div>
   <h3>Experimental features</h3>
   <div class="trialRow">GPT-Live <span id="trialState">Checking…</span></div>
   <div id="trialDock">
@@ -142,6 +152,6 @@
   <div class="row" id="apRow"></div>
 </dialog>
 
-<script type="module" src="/static/app.js?v=public-2"></script>
+<script type="module" src="/static/app.js?v=quick-pause-1"></script>
 </body>
 </html>
