@@ -1,6 +1,24 @@
-// Only this device's numeric preference is stored. No call or account state.
+// Only this device's speed and pause preferences are stored. No call or account state.
+import { DEFAULT_SILENCE_MS } from './vad.js'
+
 export const rates = [1, 1.5, 2]
 const key = 'hermes.voice.playbackRate'
+const pauseKey = 'voice.quickPause.v1'
+const FAST_SILENCE_MS = 750
+
+// Returns the end-of-turn silence for a new call. Only a Fast Quick Call differs from the default.
+export function bindQuickPause(select, storage = () => window.localStorage) {
+  let pause = 'standard'
+  try {
+    if (storage().getItem(pauseKey) === 'fast') pause = 'fast'
+  } catch {}
+  select.value = pause
+  select.onchange = () => {
+    pause = select.value === 'fast' ? 'fast' : 'standard'
+    try { storage().setItem(pauseKey, pause) } catch {}
+  }
+  return mode => mode === 'quick' && pause === 'fast' ? FAST_SILENCE_MS : DEFAULT_SILENCE_MS
+}
 
 export function bindSpeed(button, change, storage = () => window.localStorage) {
   let rate = 1

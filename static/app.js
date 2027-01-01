@@ -3,8 +3,8 @@ import { lineEl } from './transcript.js?v=public-1'
 import { taskPanel } from './tasks.js?v=public-1'
 // UI wiring: sign-in, agent/topic selection, orb, transcript, approvals, browser-backed CallController env.
 import { CallController } from './call.js?v=public-1'
-import { makePlayer } from './playback.js?v=public-2'
-import { bindSpeed } from './speed.js?v=public-2'
+import { makePlayer } from './playback.js?v=quick-pause-1'
+import { bindQuickPause, bindSpeed } from './speed.js?v=quick-pause-1'
 import { makeCaptureFactory } from './capture.js?v=public-1'
 import { NEW_TOPIC, TopicModel } from './topics.js'
 import { VoiceOrb } from './orb.js'
@@ -18,6 +18,7 @@ let csrf = null
 let call = null
 let player = null
 const playbackSpeed = bindSpeed($('speed'), rate => player?.setRate?.(rate))
+const quickPause = bindQuickPause($('quickPause'))
 const guard = new ModeGuard() // which call mode is live (one at a time) and whether a Quick clear is running
 let talkOnly = false
 let quickHasConversation = false // server-side: a quick conversation exists (never its id)
@@ -518,7 +519,7 @@ function newCall(mode, token) {
       }
       $('label').textContent = ['connection_lost','resume_failed','resume_timeout'].includes(reason) ? 'Connection lost' : 'Call ended'
     },
-  })
+  }, { silenceMs: quickPause(mode) })
   call = me
 }
 
